@@ -274,5 +274,5 @@ if __name__ == "__main__":
     # Same targets as the Mathematica notebook (fQ=4.5GHz, fR=5.75GHz,
     # ECQ=200MHz, g=-50MHz) but ratioQ is now derived from fQ & ECQ
     # instead of being fixed at 70.
-    solve(targetOmegaQ_Hz=4.5e9, targetOmegaR_Hz=5.75e9,
+    solve_g(targetOmegaQ_Hz=4.5e9, targetOmegaR_Hz=5.75e9,
           targetECQ_Hz=200e6, targetg_Hz=-50e6)

@@ -1,52 +1,7 @@
-Clear ["Global'*"]
-
-(*Physical Constants*)
-e = 1.602176634*^-19; (*Charge of an electron*)
-h = 6.62607015*^-34; (*Planck's constant*)
-hbar = h/(2*Pi); (*Reduced Planck's constant*)
-
-(*Capacitance Matrix Energies*)
-ECQ[CR_, Cg_, CQ_]:= (e^2/2) * (CR + Cg) / (CQ * CR + CR * Cg + CQ * Cg)
-ECR[CR_, Cg_, CQ_]:= (e^2/2) * (CQ + Cg) / (CQ * CR + CR * Cg + CQ * Cg)
-
-(*Inductive Energy*)
-EL[L_]:= hbar^2 / (4 * e^2 * L)
-
-(*EJ from Ratio*)
-ratioQ = 70; (*Change this based on derired values*)
-EJQ[CR_, Cg_, CQ_]:= ratioQ * ECQ[CR, Cg, CQ]
-
-(*Frequencies*)
-omegaQ[CR_, Cg_, CQ_]:= Sqrt[8 * EJQ[CR, Cg, CQ] * ECQ[CR, Cg, CQ]] - ECQ[CR, Cg, CQ]
-omegaR[L_, CR_, Cg_, CQ_] := Sqrt[8 * EL[L] * ECR[CR, Cg, CQ]]
-
-(*Anharmonicity*)
-etaQ[CR_, Cg_, CQ_] := -ECQ[CR, Cg, CQ]
-
-(*Coupling*)
-g[L_, CR_, Cg_, CQ_] := (-4 * e^2) * (Cg / (CR * CQ + CR * Cg + CQ * Cg)) *(EL[L] / (32 * ECR[CR, Cg, CQ]) * EJQ[CR, Cg, CQ] / (32 * ECQ[CR, Cg, CQ]))^(1 / 4) *(1 + etaQ[CR, Cg, CQ] / (2 * omegaQ[CR, Cg, CQ]))
-
-(* Target Values *)
-targetOmegaQ = 4.5*^9 * h;
-targetOmegaR = 5.75*^9 * h;
-targetg = -50*^6 * h; 
-targetECQ = 200*^6 * h;
-
-(* Solve *)
-sol = FindRoot[{ECQ[CR, Cg, CQ] == targetECQ, omegaQ[CR, Cg, CQ] == targetOmegaQ, omegaR[L, CR, Cg, CQ] == targetOmegaR, g[L, CR, Cg, CQ] == targetg}, {{CR, 500*^-15}, {Cg, 5*^-15}, {CQ, 90*^-15}, {L, 2*^-9}}]
-CQsol = CQ /. sol;
-CRsol = CR /. sol;
-Cgsol = Cg /. sol;
-Lsol = L /. sol;
-
-(* Output *)
-Print["CQ = ", CQsol/10^-15, " fF"];
-Print["CR = ", CRsol/10^-15, " fF"];
-Print["Cg = ", Cgsol/10^-15, " fF"];
-Print["L = ", Lsol/10^-9, " nH"];
-
-(* Verify *)
-Print["Verified ECQ = ", ECQ[CRsol, Cgsol, CQsol]/10^-6, " MHz"];
-Print["Verified OmegaQ = ", omegaQ[CRsol, Cgsol, CQsol]/10^-9, " GHz"];
-Print["Verified OmegaR = ", omegaR[Lsol, CRsol, Cgsol, CQsol]/10^-9, " GHz"];
-Print["Verified g = ", g[Lsol, CRsol, Cgsol, CQsol]/10^-6, " MHz"];
+Notebook[{
+Cell["(* Clear everything first *)\nClear[\"Global`*\"]\n\n(* Physical constants *)\ne = 1.602176634*^-19;\nh = 6.62607015*^-34;\nhbar = h/(2*Pi);\nfF = 10^-15;  (* the unknowns below are in fF so FindRoot's default tolerances apply *)", "Input"],
+Cell["(* Capacitance matrix energies *)\nECQ[CR_, Cg_, CQ_] := (e^2/2)*(CR + Cg)/(CQ*CR + CR*Cg + CQ*Cg)\nECR[CR_, Cg_, CQ_] := (e^2/2)*(CQ + Cg)/(CQ*CR + CR*Cg + CQ*Cg)\n\n(* Inductive energy *)\nEL[L_] := hbar^2/(4*e^2*L)", "Input"],
+Cell["(* Targets, all in Joules *)\ntargetOmegaQ = 4.5*^9*h;\ntargetOmegaR = 5.75*^9*h;\ntargetg = -50*^6*h;  (* negative from formula *)\ntargetECQ = 200*^6*h;\n\n(* EJ/EC follows from fQ and EC. Fixing it separately (e.g. 70) made the fQ and EC targets\n   inconsistent: EC = 200 MHz and fQ = 4.5 GHz need EJ/EC = 69.03. *)\nratioQ = (targetOmegaQ + targetECQ)^2/(8*targetECQ^2);\n\n(* Resonator inductance is an input. Once EJ/EC is derived, the EC and fQ targets are the same\n   constraint, so L cannot also be solved for (before, it never moved from its 2 nH seed). *)\nLres = 2*^-9;", "Input"],
+Cell["(* Frequencies, anharmonicity and coupling *)\nEJQ[CR_, Cg_, CQ_] := ratioQ*ECQ[CR, Cg, CQ]\nomegaQ[CR_, Cg_, CQ_] := Sqrt[8*EJQ[CR, Cg, CQ]*ECQ[CR, Cg, CQ]] - ECQ[CR, Cg, CQ]\nomegaR[L_, CR_, Cg_, CQ_] := Sqrt[8*EL[L]*ECR[CR, Cg, CQ]]\netaQ[CR_, Cg_, CQ_] := -ECQ[CR, Cg, CQ]\ng[L_, CR_, Cg_, CQ_] := (-4*e^2)*(Cg/(CR*CQ + CR*Cg + CQ*Cg))*(EL[L]/(32*ECR[CR, Cg, CQ])*EJQ[CR, Cg, CQ]/(32*ECQ[CR, Cg, CQ]))^(1/4)*(1 + etaQ[CR, Cg, CQ]/(2*omegaQ[CR, Cg, CQ]))", "Input"],
+Cell["(* Solve for CR, Cg, CQ (in fF) with every equation normalised to its target *)\nsol = FindRoot[{\n   ECQ[cr*fF, cg*fF, cq*fF]/targetECQ == 1,\n   omegaR[Lres, cr*fF, cg*fF, cq*fF]/targetOmegaR == 1,\n   g[Lres, cr*fF, cg*fF, cq*fF]/targetg == 1},\n  {{cr, 400}, {cg, 3}, {cq, 95}}];\n{CRsol, Cgsol, CQsol} = {cr, cg, cq} /. sol;\nCRsol = CRsol*fF; Cgsol = Cgsol*fF; CQsol = CQsol*fF;\n\nPrint[\"CQ = \", CQsol/fF, \" fF\"];\nPrint[\"CR = \", CRsol/fF, \" fF\"];\nPrint[\"Cg = \", Cgsol/fF, \" fF\"];\nPrint[\"L  = \", Lres/10^-9, \" nH (input)\"];\n\n(* Verify *)\nPrint[\"ECQ    = \", ECQ[CRsol, Cgsol, CQsol]/h/10^6, \" MHz (target: 200)\"];\nPrint[\"omegaQ = \", omegaQ[CRsol, Cgsol, CQsol]/h/10^9, \" GHz (target: 4.5)\"];\nPrint[\"omegaR = \", omegaR[Lres, CRsol, Cgsol, CQsol]/h/10^9, \" GHz (target: 5.75)\"];\nPrint[\"g      = \", g[Lres, CRsol, Cgsol, CQsol]/h/10^6, \" MHz (target: -50)\"];", "Input"]
+}, StyleDefinitions -> "Default.nb"]
